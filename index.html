@@ -3238,15 +3238,14 @@
             sessionToken: rec.sessionToken
           };
           saveSession(currentSession);
-          const loaded = await loadFromCloud(false);
-          if (!loaded) {
+          await pullFromCloud(false);
+          if (!currentSession) {
             saveBioRecord(null);
-            clearSession();
             syncBioUI();
             showToast('Your saved session expired — please sign in with your password once and re-enable biometrics.', 'error');
             return;
           }
-          showApp();
+          showAppView();
           showToast(`Welcome back, ${currentSession.displayName || currentSession.username}!`, 'success');
         } catch (err) {
           showToast(err && err.name === 'NotAllowedError' ? 'Biometric verification cancelled.' : (err.message || 'Biometric sign-in failed.'), 'error');
