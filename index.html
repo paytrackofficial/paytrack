@@ -2059,6 +2059,8 @@
       let currentSession = loadSession(); // { username, sessionToken, displayName }
       let state = BLANK_DATA(currentSession?.displayName || '');
       let activeTab = 'calendar';
+      let cloudDataLoaded = false;
+      const BIO_TAB_UNLOCK_KEY = 'paytrack_bio_unlocked_tab';
       let undoStack = [];
       let redoStack = [];
       let jobChartInstance = null;
@@ -2606,6 +2608,7 @@
               expenseBudgets: incoming.expenseBudgets && typeof incoming.expenseBudgets === 'object' ? incoming.expenseBudgets : { overall: 0, categories: {} },
               recurringExpenses: Array.isArray(incoming.recurringExpenses) ? incoming.recurringExpenses : []
             };
+            cloudDataLoaded = true;
             saveTheme(resolvedDark);
             applyTheme();
             applyFontScale(resolvedFontScale, false);
@@ -3245,6 +3248,8 @@
             showToast('Your saved session expired — please sign in with your password once and re-enable biometrics.', 'error');
             return;
           }
+          cloudDataLoaded = true;
+          try { sessionStorage.setItem(BIO_TAB_UNLOCK_KEY, '1'); } catch (e) {}
           showAppView();
           showToast(`Welcome back, ${currentSession.displayName || currentSession.username}!`, 'success');
         } catch (err) {
@@ -5510,7 +5515,7 @@
       }
 
       function checkForceBirthDate() {
-        if (!currentSession) return;
+        if (!currentSession || !cloudDataLoaded) return;
         const emailVerified = Boolean(currentSession.email && currentSession.emailVerified);
         const modal = document.getElementById('forceBirthDateModal');
         if (!modal) return;
@@ -6959,6 +6964,8 @@
                 expenseBudgets: resp.data.expenseBudgets && typeof resp.data.expenseBudgets === 'object' ? resp.data.expenseBudgets : { overall: 0, categories: {} },
                 recurringExpenses: Array.isArray(resp.data.recurringExpenses) ? resp.data.recurringExpenses : []
               };
+              cloudDataLoaded = true;
+              try { sessionStorage.setItem(BIO_TAB_UNLOCK_KEY, '1'); } catch (e) {}
               saveTheme(resolvedDark);
               applyTheme();
               applyFontScale(resolvedLoginFs, false);
@@ -8227,10 +8234,24 @@
       // ---------- Init ----------
       initEvents();
       (async () => {
+        const bioRec = loadBioRecord();
+        let tabUnlocked = false;
+        try { tabUnlocked = sessionStorage.getItem(BIO_TAB_UNLOCK_KEY) === '1'; } catch (e) {}
+        // If user enabled Biometrics and freshly reopened the app, prompt Sign In / Face ID first
+        if (bioRec && isBioEnvSupported() && !tabUnlocked) {
+          cloudDataLoaded = false;
+          showAuthView();
+          syncBioUI();
+          return;
+        }
         if (currentSession && getGasUrl()) {
           showAppView();
           const ok = await pullFromCloud(false);
-          if (ok) { renderAll(true); checkForceEmailVerify(); }
+          if (ok) {
+            cloudDataLoaded = true;
+            renderAll(true);
+            checkForceEmailVerify();
+          }
         } else {
           showAuthView();
         }
